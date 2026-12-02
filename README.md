@@ -4,14 +4,13 @@ Reacti rakendus, mis kuvab Õpikeskuse koolituste kataloogi. Koolitused on kirju
 
 ## Võimalused
 
-- Päis koos navigatsiooniga
+- Päis koos navigatsiooni ja lemmikute arvuga
 - Lehe pealkiri ja sissejuhatus
-- Kategooriate nupud
-- Kõigi koolituste nimekiri kaartidena
+- Koolituste otsing nime järgi
+- Filtreerimine kategooria järgi, koos otsinguga
+- Koolituste lemmikuks märkimine ja ainult lemmikute kuvamine
 - Populaarsete koolituste jaotis
 - Jalus kontaktandmetega
-
-Kategooriate nupud on hetkel ainult kuvamiseks ja koolitusi veel ei filtreeri.
 
 ## Projekti käivitamine
 
@@ -32,60 +31,91 @@ src
 │   │   ├── CourseCard.jsx
 │   │   ├── CourseList.jsx
 │   │   └── PopularCourses.jsx
+│   ├── Catalog.jsx
 │   ├── CategoryList.jsx
+│   ├── CourseFilters.jsx
 │   ├── Footer.jsx
 │   ├── Header.jsx
+│   ├── Main.jsx
 │   ├── Navigation.jsx
 │   └── PageHeading.jsx
+├── context
+│   ├── FavoritesContext.js
+│   └── FavoritesProvider.jsx
+├── data
+│   └── courses.js
 ├── App.css
 ├── App.jsx
 └── main.jsx
 ```
 
-Koolitustega seotud komponendid on eraldi kaustas `Course`, ülejäänud lehe osad asuvad kaustas `components`.
+Kaardi ja nimekirja komponendid on kaustas `Course`, ülejäänud lehe osad ja filtrid kaustas `components`. Lemmikute kontekst on kaustas `context` ja koolituste andmed kaustas `data`.
 
 ## Komponentide hierarhia
 
 ```
 App
-├── Header
-│   └── Navigation
-├── main
-│   ├── PageHeading
-│   ├── CategoryList
-│   ├── CourseList
-│   │   └── CourseCard
-│   └── PopularCourses
-│       └── CourseList
-│           └── CourseCard
-└── Footer
+└── FavoritesProvider
+    ├── Header [C]
+    │   └── Navigation
+    ├── Main
+    │   ├── PageHeading
+    │   ├── Catalog [C]
+    │   │   ├── CourseFilters
+    │   │   ├── CategoryList
+    │   │   └── CourseList
+    │   │       └── CourseCard [C]
+    │   └── PopularCourses
+    │       └── CourseList
+    │           └── CourseCard [C]
+    └── Footer
 ```
 
-`main` on tavaline HTML element, mitte eraldi komponent.
+`[C]` tähendab, et komponent kasutab lemmikute Contexti.
 
-| Komponent        | Ülesanne                                         | Propsid                                        |
-| ---------------- | ------------------------------------------------ | ---------------------------------------------- |
-| `App`            | Hoiab koolituste andmeid ja koondab lehe         | puuduvad                                       |
-| `Header`         | Kuvab ettevõtte nime ja sisaldab navigatsiooni   | puuduvad                                       |
-| `Navigation`     | Lehesisesed lingid                               | puuduvad                                       |
-| `PageHeading`    | Lehe pealkiri ja sissejuhatus                    | puuduvad                                       |
-| `CategoryList`   | Kategooriate nupud                               | puuduvad                                       |
-| `CourseList`     | Käib koolitused läbi ja loob igaühe jaoks kaardi | `courses`                                      |
-| `CourseCard`     | Kuvab ühe koolituse andmed                       | `category`, `title`, `description`, `duration` |
-| `PopularCourses` | Populaarsete koolituste pealkiri ja nimekiri     | `courses`                                      |
-| `Footer`         | Kontaktandmed                                    | puuduvad                                       |
+| Komponent           | Ülesanne                                                    | Propsid                                                                      |
+| ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `App`               | Impordib andmed ja koondab lehe                             | puuduvad                                                                     |
+| `FavoritesProvider` | Hoiab lemmikute olekut ja jagab seda kontekstiga            | `children`                                                                   |
+| `Header`            | Kuvab ettevõtte nime, navigatsiooni ja lemmikute arvu       | puuduvad                                                                     |
+| `Navigation`        | Lehesisesed lingid                                          | puuduvad                                                                     |
+| `Main`              | Lehe põhisisu: pealkiri, kataloog ja populaarsed koolitused | `categories`, `courses`, `popularCourses`                                    |
+| `PageHeading`       | Lehe pealkiri ja sissejuhatus                               | puuduvad                                                                     |
+| `Catalog`           | Hoiab filtrite olekut ja filtreerib nimekirja               | `categories`, `courses`                                                      |
+| `CourseFilters`     | Otsinguväli ja valik "Ainult lemmikud"                      | `search`, `onSearchChange`, `showOnlyFavorites`, `onShowOnlyFavoritesChange` |
+| `CategoryList`      | Kategooriate nupud                                          | `categories`, `selectedCategory`, `onSelectCategory`                         |
+| `CourseList`        | Käib koolitused läbi ja loob igaühe jaoks kaardi            | `courses`, `emptyMessage`                                                    |
+| `CourseCard`        | Kuvab ühe koolituse ja lemmiku nupu                         | `id`, `category`, `title`, `description`, `duration`                         |
+| `PopularCourses`    | Populaarsete koolituste pealkiri ja nimekiri                | `courses`                                                                    |
+| `Footer`            | Kontaktandmed                                               | puuduvad                                                                     |
 
 ## Andmete liikumine
 
-Koolituste massiiv asub komponendis `App`. Sealt antakse see propsina edasi komponendile `CourseList`, mis käib massiivi läbi meetodiga `map` ja loob iga koolituse jaoks ühe `CourseCard` komponendi. Kaart saab propsidena kategooria, pealkirja, kirjelduse ja kestuse ning kuvab need oma JSX-is. Seetõttu on kõik kaardid sama kujundusega, aga sisu on igaühel erinev.
-
-Populaarsete koolituste jaoks luuakse `App` komponendis eraldi massiiv `popularCourses`, mis antakse edasi komponendile `PopularCourses`. See kasutab sama `CourseList` komponenti, nii et kaartide koodi ei pea kordama.
+Koolituste andmed asuvad failis `src/data/courses.js`. `App` impordib need ja annab propsidena edasi komponendile `Main`, mis annab need edasi komponendile `Catalog`. `Catalog` filtreerib koolitused ja annab tulemuse komponendile `CourseList`. See käib massiivi läbi meetodiga `map` ja loob iga koolituse jaoks ühe `CourseCard` komponendi. Kaart saab propsidena koolituse andmed ja kuvab need oma JSX-is. Seetõttu on kõik kaardid sama kujundusega, aga sisu on igaühel erinev.
 
 ```
-App
-├── courses ──────────────> CourseList ──> CourseCard
-└── popularCourses ──> PopularCourses ──> CourseList ──> CourseCard
+data/courses.js → App → Main → Catalog → CourseList → CourseCard
+                         └──→ PopularCourses → CourseList → CourseCard
 ```
+
+## Propsid ja olek
+
+Propsidega edastatakse andmeid ülevalt alla ja alamkomponent neid ei muuda. Olekuna hoitakse andmeid, mis muutuvad kasutaja tegevuse tulemusena.
+
+| Olek                | Asukoht             | Tähendus                           |
+| ------------------- | ------------------- | ---------------------------------- |
+| `search`            | `Catalog`           | otsinguvälja tekst                 |
+| `selectedCategory`  | `Catalog`           | valitud kategooria                 |
+| `showOnlyFavorites` | `Catalog`           | kas kuvatakse ainult lemmikuid     |
+| `favorites`         | `FavoritesProvider` | lemmikuks märgitud koolituste ID-d |
+
+Kuvatav nimekiri `visibleCourses` ei ole olek. See arvutatakse igal renderdamisel olemasolevast olekust, seega ei saa see filtritega vastuollu minna. Otsing, kategooria ja lemmikute filter on eraldi olekud, seega üks ei lähtesta teist.
+
+## Miks lemmikud on Contextis
+
+Lemmikuid vajavad `Header` (arv), `Catalog` (ainult lemmikute vaade) ja `CourseCard` (nupp). Need asuvad komponendipuu eri harudes. Propsidega peaks lemmikud andma `App` komponendist läbi `Main`, `Catalog` ja `CourseList` komponentide, kuigi need ise lemmikuid kaardini viimiseks vaid edasi annaksid. Context teeb `favorites` ja `toggleFavorite` kättesaadavaks igale komponendile `FavoritesProvider` sees. Kui kaardil lemmikut muudetakse, uueneb ka päises olev arv kohe.
+
+Olek luuakse endiselt `useState` abil komponendis `FavoritesProvider`, Context ainult jagab seda. Olekus hoitakse ainult ID-sid ja massiivi ei muudeta otse, vaid luuakse uus massiiv (`filter` või `[...favorites, id]`).
 
 ## Kolme struktuuri võrdlus
 
@@ -130,7 +160,7 @@ Iga väike element on eraldi komponent, näiteks kaardi pealkiri ja kestus.
 App
 ├── Header
 │   └── Navigation
-├── main
+├── Main
 │   ├── PageHeading
 │   ├── CategoryList
 │   ├── CourseList
@@ -139,7 +169,7 @@ App
 └── Footer
 ```
 
-Iga komponent vastab ühele nähtavale osale lehel ja sellel on üks selge ülesanne.
+Iga komponent vastab ühele nähtavale osale lehel ja sellel on üks selge ülesanne. Lõplikus rakenduses on juurde tulnud `Catalog`, `CourseFilters` ja `FavoritesProvider`, aga jaotuse põhimõte on sama.
 
 ### Küsimused
 
@@ -163,14 +193,28 @@ Valisin lahenduse C. Iga komponent vastab ühele osale lehel. `CourseCard` on ai
 
 ## Populaarsete koolituste jaotis
 
-Populaarsete koolituste jaoks ei loonud ma uut kaarti. Kasutasin olemasolevat `CourseList` komponenti, mis kuvab koolitused ükskõik millisest massiivist, mille talle propsina annan. Uus komponent `PopularCourses` lisab ainult pealkirja ja annab `CourseList` komponendile kolmest koolitusest koosneva massiivi. Jaotis asub `main` sees põhinimekirja all. Kuna mõlemad kohad kasutavad sama `CourseCard` komponenti, on kaartide kujundus ühtne ja kujundust saab muuta ühes kohas.
+Populaarsete koolituste jaoks ei loonud ma uut kaarti. Kasutasin olemasolevat `CourseList` komponenti, mis kuvab koolitused ükskõik millisest massiivist, mille talle propsina annan. Uus komponent `PopularCourses` lisab ainult pealkirja ja annab `CourseList` komponendile kolmest koolitusest koosneva massiivi. Jaotis asub komponendis `Main` põhinimekirja all ja ei sõltu otsingust ega filtritest. Kuna mõlemad kohad kasutavad sama `CourseCard` komponenti, on kaartide kujundus ühtne ja lemmiku nupp töötab mõlemas kohas samamoodi.
 
 ## Ekraanipildid
 
-Koolituste kataloogi esialgne vaade:
+Koolituste kataloogi vaade:
 
-![Koolituste kataloogi esialgne vaade](screenshots/esialgne.png)
+![Koolituste kataloogi vaade](koolituste-kataloog/document/screenshots/kataloog.png)
 
-Vaade koos populaarsete koolituste jaotisega:
+Populaarsete koolituste jaotis:
 
-![Koolituste kataloog populaarsete koolitustega](screenshots/populaarsed.png)
+![Populaarsete koolituste jaotis](koolituste-kataloog/document/screenshots/populaarsed.png)
+
+Otsing ja kategooriafilter:
+
+![Koolituste vaade otsingu ja kategooriafiltriga](koolituste-kataloog/document/screenshots/otsing-ja-kategooria.png)
+
+Lemmikute vaade ja lemmikute arv päises:
+
+![Lemmikute vaade ja lemmikute arv päises](koolituste-kataloog/document/screenshots/lemmikud.png)
+
+## Dokumentatsioon
+
+Otsingu, kategooriafiltri, lemmikute ja Contexti ülesande vastused, komponentide skeem ja kaitsmise märkmed on eraldi dokumendis:
+
+- [Andmete edastamine ja oleku haldamine Reactis](koolituste-kataloog/document/Andmete_edastamine.md)
